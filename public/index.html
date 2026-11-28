@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Queue Ticket</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one phone-width column. A signage-style "now serving" board on top, the ticket stub below it. */
+:root {
+  --bg: #EEF2F1; --surface: #FFFFFF; --ink: #10242A; --muted: #556A70; --line: #CFD9D8;
+  --accent: #0B6E6E; --accent-ink: #FFFFFF;
+  --near: #9A4A06; --near-bg: #FFF1D6; --go: #17713A; --go-bg: #E1F4E7; --bad: #A12B2B;
+  --board: #10242A; --board-ink: #F2F7F6; --board-muted: #9DB3B6;
+  --display: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
+  --body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0D1719; --surface: #152327; --ink: #E8F0EF; --muted: #93A8AC; --line: #27393D;
+  --accent: #4FC7C0; --accent-ink: #05201F;
+  --near: #F5B84A; --near-bg: #3A2A0C; --go: #6FD68F; --go-bg: #10301B; --bad: #F08A8A;
+  --board: #050B0C; --board-ink: #F2F7F6; --board-muted: #8AA1A4; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0D1719; --surface: #152327; --ink: #E8F0EF; --muted: #93A8AC; --line: #27393D;
+  --accent: #4FC7C0; --accent-ink: #05201F;
+  --near: #F5B84A; --near-bg: #3A2A0C; --go: #6FD68F; --go-bg: #10301B; --bad: #F08A8A;
+  --board: #050B0C; --board-ink: #F2F7F6; --board-muted: #8AA1A4; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.45; }
+.wrap { max-width: 440px; margin: 0 auto; padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 { font-family: var(--display); font-weight: 800; font-size: 28px; letter-spacing: .02em; text-transform: uppercase; margin: 0; }
+.tabs { display: flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--surface); }
+.tabs a { padding: 6px 14px; border-radius: 999px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; }
+.tabs a[aria-current="page"] { background: var(--ink); color: var(--bg); }
+.note { font-size: 13px; color: var(--muted); border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; margin: 0; }
+
+.board { background: var(--board); color: var(--board-ink); border-radius: 18px; padding: 18px 20px 14px; text-align: center; }
+.label { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+.board .label { color: var(--board-muted); }
+.big { font-family: var(--display); font-weight: 800; font-size: clamp(96px, 34vw, 150px); line-height: .95; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.board .sub { color: var(--board-muted); font-size: 14px; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.card h2 { font-size: 17px; margin: 0; font-weight: 600; }
+.card p { margin: 0; }
+.muted { color: var(--muted); font-size: 14px; }
+
+/* ticket stub: perforated edge between number and details */
+.ticket { padding: 0; gap: 0; overflow: hidden; }
+.ticket .top { padding: 16px 18px 10px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.ticket .num { font-family: var(--display); font-weight: 800; font-size: 76px; line-height: .9; font-variant-numeric: tabular-nums; }
+.ticket .perf { border-top: 2px dashed var(--line); margin: 0 10px; }
+.ticket .bottom { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 12px; }
+.pill { display: inline-block; font-size: 13px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.pill.near { background: var(--near-bg); color: var(--near); border-color: transparent; }
+.pill.go { background: var(--go-bg); color: var(--go); border-color: transparent; }
+.status { font-size: 18px; font-weight: 600; }
+
+label { font-size: 14px; font-weight: 600; display: block; margin-bottom: 6px; }
+.timer { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.tval { font-family: var(--display); font-weight: 800; font-size: 56px; line-height: 1; font-variant-numeric: tabular-nums; }
+.tval.up { color: var(--near); }
+.tval.ok { color: var(--go); }
+.wait input { width: 96px; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.actions .primary { flex: 1 1 180px; }
+input[type="tel"], input[type="number"] { width: 100%; box-sizing: border-box; font: inherit; font-size: 18px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+button { font: inherit; font-weight: 600; border-radius: 12px; padding: 13px 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-size: 18px; }
+button.quiet { padding: 8px 12px; font-size: 14px; color: var(--muted); align-self: flex-start; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.err { color: var(--bad); font-size: 14px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+/* text-message preview */
+.sms { border-color: var(--near); }
+.sms .bubble { background: var(--near-bg); color: var(--ink); border-radius: 16px 16px 16px 4px; padding: 12px 14px; font-size: 15px; }
+.sms .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.stat { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--surface); }
+.stat .v { font-family: var(--display); font-weight: 600; font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
+.stat .label { color: var(--muted); }
+.qr { align-items: center; text-align: center; }
+.qr .code { background: #FFFFFF; padding: 10px; border-radius: 12px; width: 200px; max-width: 100%; }
+.qr .code svg { display: block; width: 100%; height: auto; }
+.link { font-size: 13px; color: var(--muted); word-break: break-all; user-select: all; }
+html { color-scheme: light; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+input[type="password"] { width: 100%; box-sizing: border-box; font: inherit; font-size: 18px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.alert { border-radius: 18px; padding: 18px; background: var(--near-bg); color: var(--near); border: 2px solid var(--near); display: flex; flex-direction: column; gap: 4px; }
+.alert.go { background: var(--go-bg); color: var(--go); border-color: var(--go); }
+.alert .head { font-family: var(--display); font-weight: 800; font-size: 34px; line-height: 1; text-transform: uppercase; letter-spacing: .02em; }
+.alert p { margin: 0; font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) { .alert { animation: pulse 1.2s ease-in-out 3; } }
+@keyframes pulse { 50% { transform: scale(1.02); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="clinic">Queue Ticket</h1>
+    <nav class="tabs" aria-label="View">
+      <a href="#join" id="tab-join">Patient</a>
+      <a href="#counter" id="tab-counter">Counter</a>
+    </nav>
+  </header>
+
+  <p class="note" id="net-note" hidden></p>
+
+  <!-- PATIENT ALERT -->
+  <section class="alert" id="alert" role="alert" hidden>
+    <div class="head" id="alert-head"></div>
+    <p id="alert-body"></p>
+  </section>
+
+  <section class="board" aria-live="polite">
+    <div class="label">Now serving</div>
+    <div class="big" id="serving">···</div>
+    <div class="sub" id="serving-sub">Connecting to the queue</div>
+  </section>
+
+  <!-- PATIENT -->
+  <div id="view-join" style="display:contents">
+    <section class="card" id="join-card" hidden>
+      <h2>Take a number</h2>
+      <p class="muted">This page alerts you with a sound and a message when you are 2 numbers away. Keep it open while you wait.</p>
+      <p class="err" id="join-err" hidden></p>
+      <button class="primary" id="btn-take">Get my number</button>
+    </section>
+
+    <section class="card ticket" id="ticket-card" hidden>
+      <div class="top">
+        <div><div class="label muted">Your number</div><div class="num" id="my-num">000</div></div>
+        <span class="pill" id="my-pill">Waiting</span>
+      </div>
+      <div class="perf"></div>
+      <div class="bottom">
+        <p class="status" id="my-status"></p>
+        <p class="muted" id="my-detail"></p>
+        <div class="row">
+          <button class="primary" id="btn-retake" hidden>Take a new number</button>
+          <button class="quiet" id="btn-leave">Leave the queue</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- COUNTER -->
+  <div id="view-counter" style="display:contents" hidden>
+    <section class="card" id="login-card" hidden>
+      <h2>Counter sign-in</h2>
+      <div>
+        <label for="pin">Counter PIN</label>
+        <input type="password" id="pin" inputmode="numeric" autocomplete="off">
+      </div>
+      <p class="err" id="login-err" hidden></p>
+      <button class="primary" id="btn-login">Open counter</button>
+    </section>
+
+    <div id="counter-body" style="display:contents" hidden>
+      <div class="stats">
+        <div class="stat"><div class="label">Waiting</div><div class="v" id="st-wait">–</div></div>
+        <div class="stat"><div class="label">Last number given</div><div class="v" id="st-last">–</div></div>
+      </div>
+      <section class="card">
+        <div class="timer">
+          <div><div class="label muted" id="timer-label">Time left to show up</div><div class="tval" id="timer-val">–:––</div></div>
+          <div class="wait"><label for="wait-min">Waiting time (min)</label><input type="number" id="wait-min" min="1" max="120" step="1" value="5" inputmode="numeric"></div>
+        </div>
+        <div class="actions">
+          <button class="primary" id="btn-next" disabled>Call next number</button>
+          <button id="btn-arrived" disabled>Patient arrived</button>
+          <button id="btn-skip" disabled>Skip</button>
+        </div>
+        <p class="muted">Calling a number alerts the patient who is 2 numbers behind it. Skip a number if the patient doesn't show up.</p>
+        <p class="err" id="counter-err" hidden></p>
+      </section>
+
+      <section class="card">
+        <h2>Add a walk-in patient</h2>
+        <p class="muted">For a patient without a phone. Tell them their number and call them when it comes up.</p>
+        <p class="muted" id="walk-ok" hidden></p>
+        <button id="btn-walk">Give next number</button>
+      </section>
+
+      <section class="card qr" id="qr-card" hidden>
+        <h2>Scan to join the queue</h2>
+        <div class="code" id="qr-code"></div>
+        <p class="muted">Patients point their phone camera at this code to open the page and take a number.</p>
+        <p class="link" id="qr-link"></p>
+      </section>
+
+      <section class="card">
+        <div class="row">
+          <button class="quiet" id="btn-reset">Reset queue</button>
+          <button class="quiet" id="btn-logout">Sign out</button>
+        </div>
+        <div class="row" id="reset-confirm" hidden>
+          <span class="muted">Reset to zero? Every number is cleared.</span>
+          <button id="btn-reset-yes">Yes, reset</button>
+          <button id="btn-reset-no">Cancel</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var pad = function (n) { return String(n).padStart(3, "0"); };
+  var mem = {};
+  var ls = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return mem[k] || null; } },
+    set: function (k, v) { mem[k] = v; try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+  };
+
+  var S = null;                         // latest queue state from the server
+  var my = null;                        // this phone's ticket: { n, epoch, alert }
+  try { my = JSON.parse(ls.get("qt.ticket")); } catch (e) { my = null; }
+  var admin = ls.get("qt.admin");       // counter sign-in
+  var isAdmin = false, busy = false, offset = 0, fails = 0, baseTitle = "Queue Ticket";
+  function saveMy() { ls.set("qt.ticket", my ? JSON.stringify(my) : null); }
+  function fail(id, msg) { var e = $(id); e.textContent = msg || ""; e.hidden = !msg; }
+
+  async function api(op, body) {
+    var opt = { headers: {} };
+    if (body !== undefined) {
+      opt.method = "POST"; opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body);
+      if (admin) opt.headers.Authorization = "Bearer " + admin;
+    }
+    var res = await fetch("/api/queue?op=" + op, opt);
+    var data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) { var err = new Error(data.error || "Something went wrong. Try again."); err.status = res.status; throw err; }
+    return data;
+  }
+
+  async function refresh() {
+    try {
+      var s = await api("state");
+      // an answer older than what we already show (it can be up to 2 seconds old) is ignored
+      if (!S || s.epoch > S.epoch || (s.epoch === S.epoch && s.serving >= S.serving)) apply(s);
+      fails = 0; $("net-note").hidden = true;
+    } catch (e) {
+      fails += 1;
+      if (e.status === 503) { $("net-note").hidden = false; $("net-note").textContent = e.message; }
+      else if (fails >= 2) { $("net-note").hidden = false; $("net-note").textContent = "Can't reach the queue right now. Still trying."; }
+    }
+  }
+  function apply(s) {
+    if (S && s.epoch === S.epoch && s.last < S.last) s.last = S.last;
+    S = s; offset = s.now - Date.now();
+    render();
+  }
+
+  // ---------- alert: sound, vibration, tab title ----------
+  var audio = null;
+  function armSound() {   // must run inside a tap so the browser allows sound later
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === "suspended") audio.resume(); } catch (e) {}
+  }
+  function chime(times) {
+    try { if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]); } catch (e) {}
+    if (!audio) return;
+    try {
+      for (var i = 0; i < times; i++) {
+        var t = audio.currentTime + i * 0.45, o = audio.createOscillator(), g = audio.createGain();
+        o.type = "sine"; o.frequency.value = i % 2 ? 660 : 880;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+        o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 0.42);
+      }
+    } catch (e) {}
+  }
+  var lock = null;
+  async function keepAwake() {   // keep the phone screen on while waiting, where the browser allows it
+    try { if (my && navigator.wakeLock && !document.hidden) lock = await navigator.wakeLock.request("screen"); } catch (e) {}
+  }
+
+  // ---------- render ----------
+  function render() {
+    var staff = location.hash === "#counter";
+    $("view-join").hidden = staff; $("view-counter").hidden = !staff;
+    $("tab-join").removeAttribute("aria-current"); $("tab-counter").removeAttribute("aria-current");
+    $(staff ? "tab-counter" : "tab-join").setAttribute("aria-current", "page");
+    if (!S) return;
+    $("clinic").textContent = S.clinic; baseTitle = S.clinic;
+    var gap = S.alertGap, waiting = Math.max(0, S.last - S.serving);
+    $("serving").textContent = S.serving > 0 ? pad(S.serving) : "–––";
+    $("serving-sub").textContent = S.serving > 0 ? waiting + (waiting === 1 ? " person waiting" : " people waiting")
+      : (S.last > 0 ? waiting + " waiting. No number called yet." : "No number called yet");
+
+    if (my && my.epoch !== S.epoch) { my = null; saveMy(); }   // the queue was reset
+    $("join-card").hidden = !!my; $("ticket-card").hidden = !my;
+    $("btn-take").disabled = busy; $("btn-take").textContent = busy ? "Getting your number…" : "Get my number";
+    var level = null, title = baseTitle;
+    if (my) {
+      var ahead = my.n - S.serving, pill = $("my-pill"), st = $("my-status"), dt = $("my-detail");
+      var skipped = S.skipped.indexOf(my.n) >= 0;
+      $("my-num").textContent = pad(my.n);
+      pill.className = "pill"; $("btn-retake").hidden = true; $("btn-leave").hidden = false;
+      if (skipped) {
+        pill.textContent = "Skipped"; st.textContent = "Your number was skipped";
+        dt.textContent = "You weren't at the counter when it was called. Ask the staff or take a new number.";
+        $("btn-retake").hidden = false; $("btn-leave").hidden = true;
+      } else if (ahead > gap) {
+        pill.textContent = "Waiting";
+        st.textContent = (ahead - 1) + (ahead - 1 === 1 ? " person" : " people") + " ahead of you";
+        dt.textContent = "Keep this page open with your screen on. It will alert you when you are " + gap + " numbers away.";
+      } else if (ahead > 0) {
+        level = "near"; pill.textContent = "Almost your turn"; pill.classList.add("near");
+        st.textContent = ahead === 1 ? "You're next" : "You're " + ahead + " numbers away";
+        dt.textContent = "Please head back to the counter now.";
+        title = "Almost your turn (" + pad(my.n) + ")";
+      } else if (ahead === 0) {
+        level = "turn"; pill.textContent = "Your turn"; pill.classList.add("go");
+        st.textContent = "It's your turn. Go to the counter."; dt.textContent = "Show this number to the staff.";
+        title = "Your turn (" + pad(my.n) + ")";
+      } else {
+        pill.textContent = "Called"; st.textContent = "Your number was already called";
+        dt.textContent = "If you missed it, ask at the counter or take a new number.";
+        $("btn-retake").hidden = false; $("btn-leave").hidden = true;
+      }
+    }
+    document.title = title;
+    var box = $("alert");
+    box.hidden = !level || staff;
+    if (level) {
+      box.className = "alert" + (level === "turn" ? " go" : "");
+      $("alert-head").textContent = level === "turn" ? "Your turn" : "Almost your turn";
+      $("alert-body").textContent = level === "turn" ? "Number " + pad(my.n) + ", please go to the counter now."
+        : "Number " + pad(my.n) + ": now serving " + (S.serving > 0 ? pad(S.serving) : "the first numbers") + ". Please return to the counter.";
+      if (my.alert !== level && !(my.alert === "turn" && level === "near")) {   // sound once per stage
+        my.alert = level; saveMy(); chime(level === "turn" ? 6 : 4);
+      }
+    }
+
+    // counter
+    $("login-card").hidden = isAdmin; $("counter-body").hidden = !isAdmin;
+    if (isAdmin) {
+      $("st-wait").textContent = waiting; $("st-last").textContent = S.last > 0 ? pad(S.last) : "–";
+      var curSkipped = S.skipped.indexOf(S.serving) >= 0;
+      var open = S.serving > 0 && !curSkipped && !S.arrived;
+      $("btn-next").disabled = busy || S.serving >= S.last;
+      $("btn-next").textContent = S.serving < S.last ? "Call number " + pad(S.serving + 1) : "No one waiting";
+      $("btn-skip").disabled = busy || !open;
+      $("btn-skip").textContent = S.serving > 0 && !curSkipped ? "Skip " + pad(S.serving) : "Skip";
+      $("btn-arrived").disabled = busy || !open;
+      $("btn-arrived").textContent = S.arrived ? "Arrived" : "Patient arrived";
+      var wm = $("wait-min"); if (document.activeElement !== wm) wm.value = S.waitMin;
+    }
+    tick();
+  }
+  function tick() {
+    if (!S || !isAdmin) return;
+    var v = $("timer-val"), l = $("timer-label");
+    v.classList.remove("up"); v.classList.remove("ok");
+    if (S.arrived) { l.textContent = "Number " + pad(S.serving) + " is at the counter"; v.textContent = "Arrived"; v.classList.add("ok"); return; }
+    if (S.serving > 0 && S.skipped.indexOf(S.serving) >= 0) { l.textContent = "Number " + pad(S.serving) + " skipped"; v.textContent = "–:––"; return; }
+    if (S.serving === 0 || !S.calledAt) { l.textContent = "Time left to show up"; v.textContent = "–:––"; return; }
+    var left = Math.ceil((S.calledAt + S.waitMin * 60000 - (Date.now() + offset)) / 1000);
+    if (left <= 0) { l.textContent = "Number " + pad(S.serving) + " has not shown up"; v.textContent = "Time's up"; v.classList.add("up"); return; }
+    l.textContent = "Time left for " + pad(S.serving);
+    v.textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+  }
+  setInterval(tick, 1000);
+
+  // ---------- patient actions ----------
+  async function take() {
+    if (busy) return;
+    armSound();
+    fail("join-err", ""); busy = true; render();
+    try {
+      var r = await api("join", {});
+      my = { n: r.n, epoch: r.epoch, alert: null }; saveMy();
+      apply(r); keepAwake();
+    } catch (e) { fail("join-err", e.message); }
+    busy = false; render();
+  }
+  function leave() { my = null; saveMy(); render(); }
+
+  // ---------- counter actions ----------
+  function signOut() { admin = null; isAdmin = false; ls.set("qt.admin", null); }
+  async function act(name, body) {
+    if (busy) return;
+    fail("counter-err", ""); busy = true; render();
+    try { var r = await api(name, body || {}); S = null; apply(r); return r; }
+    catch (e) { if (e.status === 401) signOut(); else fail("counter-err", e.message); }
+    finally { busy = false; render(); }
+  }
+  async function login() {
+    fail("login-err", "");
+    try {
+      var r = await api("login", { pin: $("pin").value });
+      admin = r.token; isAdmin = true; ls.set("qt.admin", admin); $("pin").value = ""; render();
+    } catch (e) { fail("login-err", e.message); }
+  }
+
+  $("btn-take").addEventListener("click", take);
+  $("btn-retake").addEventListener("click", leave);
+  $("btn-leave").addEventListener("click", leave);
+  $("btn-login").addEventListener("click", login);
+  $("pin").addEventListener("keydown", function (e) { if (e.key === "Enter") login(); });
+  $("btn-next").addEventListener("click", function () { act("next"); });
+  $("btn-skip").addEventListener("click", function () { act("skip"); });
+  $("btn-arrived").addEventListener("click", function () { act("arrived"); });
+  $("btn-walk").addEventListener("click", async function () {
+    $("walk-ok").hidden = true;
+    var r = await act("add");
+    if (r && r.added) { $("walk-ok").hidden = false; $("walk-ok").textContent = "Gave number " + pad(r.added) + ". Tell the patient their number."; }
+  });
+  $("wait-min").addEventListener("change", function () {
+    var m = Math.round(Number($("wait-min").value));
+    if (!(m >= 1 && m <= 120)) { $("wait-min").value = S ? S.waitMin : 5; return; }
+    act("wait", { minutes: m });
+  });
+  $("btn-reset").addEventListener("click", function () { $("reset-confirm").hidden = false; });
+  $("btn-reset-no").addEventListener("click", function () { $("reset-confirm").hidden = true; });
+  $("btn-reset-yes").addEventListener("click", function () { $("reset-confirm").hidden = true; act("reset"); });
+  $("btn-logout").addEventListener("click", function () { signOut(); render(); });
+  window.addEventListener("hashchange", render);
+  // any tap re-enables sound after the page was reloaded
+  document.addEventListener("pointerdown", function () { if (my) armSound(); }, { passive: true });
+
+  // QR code for this site's own address
+  try {
+    var joinUrl = location.origin + "/#join";
+    var qr = qrcode(0, "M"); qr.addData(joinUrl); qr.make();
+    $("qr-code").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    $("qr-link").textContent = joinUrl; $("qr-card").hidden = false;
+  } catch (e) {}
+
+  render(); refresh(); keepAwake();
+  if (admin) api("check", {}).then(function () { isAdmin = true; render(); }, function (e) { if (e.status === 401) signOut(); render(); });
+  setInterval(function () { if (!document.hidden) refresh(); }, 3000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { refresh(); keepAwake(); } });
+})();
+</script>
+</body>
+</html>
