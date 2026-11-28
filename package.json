@@ -1,0 +1,7 @@
+{
+  "name": "queue-ticket",
+  "version": "2.0.0",
+  "private": true,
+  "description": "QR queue with in-app alerts, for Vercel",
+  "engines": { "node": ">=18" }
+}
